@@ -29,3 +29,48 @@ export function isCorrect(input: string, accept: string[]): boolean {
   if (!x) return false;
   return accept.some((a) => normalize(a) === x);
 }
+
+// 文字ごとに normalize と同じ変換をかけ、変換後の各文字が元の文のどこから来たかを残す。
+// 半角カナの濁点・半濁点（ﾞﾟ）や結合文字の濁点は、直前の文字とまとめて1文字として扱う（NFKC で合成されるため）。
+export function normalizeWithMap(s: string): { text: string; from: number[]; to: number[] } {
+  let text = '';
+  const from: number[] = [];
+  const to: number[] = [];
+  for (let i = 0; i < s.length; ) {
+    let end = i + (s.codePointAt(i)! > 0xffff ? 2 : 1);
+    while (end < s.length && /[゙゚ﾞﾟ]/.test(s[end])) end++;
+    for (const c of normalize(s.slice(i, end))) {
+      text += c;
+      from.push(i);
+      to.push(end);
+    }
+    i = end;
+  }
+  return { text, from, to };
+}
+
+// 現地のヒントの文から、答え（accept の表記）を〇〇に伏せる。
+// 仕様（2026-11-12、あきの希望）：現地のヒントでは答えの文字を〇〇で伏せる。パックの文に伏せ漏れがあっても、表示の前にここで伏せる。
+// 表記ゆれ（全角半角、かなの種類、旧字体、空白・記号）は判定と同じ規則で吸収して探す。1文字の答えは伏せない（ほかの語まで消えるため）。
+export function maskAnswer(text: string, accept: string[], mask = '〇〇'): string {
+  const { text: t, from, to } = normalizeWithMap(text);
+  const keys = [...new Set(accept.map(normalize))].filter((k) => [...k].length >= 2);
+  const hit = new Array<boolean>(t.length).fill(false);
+  for (const k of keys) {
+    for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) hit.fill(true, i, i + k.length);
+  }
+  // 伏せる範囲（元の文の位置）。続いて当たった文字は1つの〇〇にまとめる（間の空白・記号も含めて伏せる）
+  const ranges: [number, number][] = [];
+  for (let i = 0; i < t.length; i++) {
+    if (!hit[i]) continue;
+    if (i > 0 && hit[i - 1]) ranges[ranges.length - 1][1] = to[i];
+    else ranges.push([from[i], to[i]]);
+  }
+  let out = '';
+  let pos = 0;
+  for (const [a, b] of ranges) {
+    out += text.slice(pos, a) + mask;
+    pos = b;
+  }
+  return out + text.slice(pos);
+}

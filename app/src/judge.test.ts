@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isCorrect, normalize } from './judge.ts';
+import { isCorrect, maskAnswer, normalize, normalizeWithMap } from './judge.ts';
 import { hintCircle } from './hints.ts';
 import { haversine } from './geo.ts';
 import type { Pack } from './types.ts';
@@ -26,4 +26,31 @@ for (const p of pack.points) {
     }
   }
 }
+// 現地のヒントの答えを〇〇に伏せる（仕様：答えの文字は〇〇で伏せる）
+assert.equal(maskAnswer('探す物は延命子育地蔵尊の祠', ['延命子育地蔵尊']), '探す物は〇〇の祠');
+assert.equal(maskAnswer('交差点脇にシロハナヤブツバキの古木がある', ['しろはなやぶつばき']), '交差点脇に〇〇の古木がある', 'かなの種類');
+assert.equal(maskAnswer('区のページに「華藏院山門」の写真がある', ['華蔵院']), '区のページに「〇〇山門」の写真がある', '旧字体');
+assert.equal(maskAnswer('和食店「和食 板垣」として営業', ['和食板垣']), '和食店「〇〇」として営業', '間の空白ごと伏せる');
+assert.equal(maskAnswer('ﾌﾞﾝｹｲｼﾞの山門', ['ぶんけいじ']), '〇〇の山門', '半角カナの濁点');
+assert.equal(maskAnswer('「京橋」と「きやうはし」の文字', ['京橋', 'きやうはし']), '「〇〇」と「〇〇」の文字', '2か所');
+assert.equal(maskAnswer('築土神社と世継稲荷神社の中間', ['築土神社', '築土']), '〇〇と世継稲荷神社の中間', '長い表記と短い表記が重なる');
+assert.equal(maskAnswer('探す物は区の説明板', ['善国寺']), '探す物は区の説明板', '答えがなければそのまま');
+assert.equal(maskAnswer('寺の門の前', ['寺']), '寺の門の前', '1文字の答えは伏せない');
+
+// 同梱の全パック：文字ごとの変換が normalize と一致し、表示する現地のヒントに答えが残らないこと
+const all: string[] = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url), 'utf8'));
+let masked = 0;
+for (const f of all) {
+  const pk: Pack = JSON.parse(readFileSync(new URL(`../public/packs/${f}`, import.meta.url), 'utf8'));
+  for (const p of pk.points) {
+    const keys = p.answer.accept.map(normalize).filter((k) => [...k].length >= 2);
+    for (const h of p.onsite_hints ?? []) {
+      assert.equal(normalizeWithMap(h.text).text, normalize(h.text), `${p.name}: 文字ごとの変換`);
+      const m = maskAnswer(h.text, p.answer.accept);
+      if (m !== h.text) masked++;
+      assert.ok(!keys.some((k) => normalize(m).includes(k)), `${p.name}: 現地のヒントに答えが残る：${m}`);
+    }
+  }
+}
+console.log(`現地のヒントで答えを伏せた項目 ${masked}`);
 console.log('judge ok');

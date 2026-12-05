@@ -3,7 +3,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import { haversine, trackMeters } from './geo.ts';
 export { trackMeters };
 import { guideText, hintCircle, narrowText } from './hints.ts';
-import { isCorrect } from './judge.ts';
+import { isCorrect, maskAnswer } from './judge.ts';
 import { createMap, createOldMap, OLD_PERIODS, showHintCircle, showMe } from './map.ts';
 import { imageUrl } from './images.ts';
 import { addPhoto, deletePhoto, photosOf } from './photos.ts';
@@ -109,7 +109,7 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
       <div id="onsite" hidden>
         <button id="onsitebtn">現地のヒント（何を探すか）</button>
         <ul id="onsitelist" class="onsite" hidden>${(p.onsite_hints ?? [])
-          .map((h) => `<li>${esc(h.text)}${h.confidence === '未確認' ? '<span class="tag warn">未確認</span>' : ''}</li>`)
+          .map((h) => `<li>${esc(maskAnswer(h.text, p.answer.accept))}${h.confidence === '未確認' ? '<span class="tag warn">未確認</span>' : ''}</li>`)
           .join('') || '<li>この地点の現地のヒントはまだありません。</li>'}</ul>
       </div>
       <form id="ans" class="answer" hidden>
