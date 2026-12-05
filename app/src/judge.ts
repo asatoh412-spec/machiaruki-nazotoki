@@ -39,8 +39,10 @@ export function normalizeWithMap(s: string): { text: string; from: number[]; to:
   for (let i = 0; i < s.length; ) {
     let end = i + (s.codePointAt(i)! > 0xffff ? 2 : 1);
     while (end < s.length && /[゙゚ﾞﾟ]/.test(s[end])) end++;
-    for (const c of normalize(s.slice(i, end))) {
-      text += c;
+    // from/to は text の UTF-16 の1単位ごとに積む（𠮷・絵文字・異体字セレクターのようなサロゲートペアは2単位）
+    const n = normalize(s.slice(i, end));
+    text += n;
+    for (let j = 0; j < n.length; j++) {
       from.push(i);
       to.push(end);
     }

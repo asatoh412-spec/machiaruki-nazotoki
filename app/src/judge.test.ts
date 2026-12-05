@@ -36,6 +36,16 @@ assert.equal(maskAnswer('「京橋」と「きやうはし」の文字', ['京�
 assert.equal(maskAnswer('築土神社と世継稲荷神社の中間', ['築土神社', '築土']), '〇〇と世継稲荷神社の中間', '長い表記と短い表記が重なる');
 assert.equal(maskAnswer('探す物は区の説明板', ['善国寺']), '探す物は区の説明板', '答えがなければそのまま');
 assert.equal(maskAnswer('寺の門の前', ['寺']), '寺の門の前', '1文字の答えは伏せない');
+// サロゲートペア（UTF-16 で2単位の文字）の後ろでも位置がずれない
+assert.equal(maskAnswer('𠮷野家の前に善国寺がある', ['善国寺']), '𠮷野家の前に〇〇がある', 'サロゲートペアの後ろ');
+assert.equal(maskAnswer('🏯の先に善国寺がある🙂', ['善国寺']), '🏯の先に〇〇がある🙂', '絵文字');
+assert.equal(maskAnswer('葛\u{E0100}飾の善国寺', ['善国寺']), '葛\u{E0100}飾の〇〇', '異体字セレクター');
+assert.equal(maskAnswer('𠮷野家の前', ['𠮷野家']), '〇〇の前', 'サロゲートペアの答え');
+{
+  const m = normalizeWithMap('𠮷野家🏯ﾌﾞﾝｹｲｼﾞ');
+  assert.equal(m.from.length, m.text.length);
+  assert.equal(m.to.length, m.text.length);
+}
 
 // 同梱の全パック：文字ごとの変換が normalize と一致し、表示する現地のヒントに答えが残らないこと
 const all: string[] = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url), 'utf8'));
@@ -45,7 +55,9 @@ for (const f of all) {
   for (const p of pk.points) {
     const keys = p.answer.accept.map(normalize).filter((k) => [...k].length >= 2);
     for (const h of p.onsite_hints ?? []) {
-      assert.equal(normalizeWithMap(h.text).text, normalize(h.text), `${p.name}: 文字ごとの変換`);
+      const nm = normalizeWithMap(h.text);
+      assert.equal(nm.text, normalize(h.text), `${p.name}: 文字ごとの変換`);
+      assert.ok(nm.from.length === nm.text.length && nm.to.length === nm.text.length, `${p.name}: 位置の対応の長さ`);
       const m = maskAnswer(h.text, p.answer.accept);
       if (m !== h.text) masked++;
       assert.ok(!keys.some((k) => normalize(m).includes(k)), `${p.name}: 現地のヒントに答えが残る：${m}`);
