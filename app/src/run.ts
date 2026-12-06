@@ -508,14 +508,15 @@ export async function recordsScreen(tab: 'runs' | 'points' = 'runs', msg = '') {
         <details><summary>詳しい解説</summary><div class="long">${esc(o.x.long).replace(/\n+/g, '<br><br>')}</div><h3>出典</h3>${sourcesHtml(o.x.sources)}</details>
         ${memos.length ? `<h3>メモ</h3><ul>${memos.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
         ${recordSectionHtml('')}
-        ${rec.status === 'excluded' ? '<button id="restore">「見つからない」を取り消す（またコースに出す）</button>' : ''}
+        ${rec.status === 'excluded' ? `<button id="restore">「見つからない」を取り消す${rec.visits > 0 ? '' : '（またコースに出す）'}</button>` : ''}
       </main>`);
     loadImages();
     bindRecordSection(id, '', null);
     on('#back', 'click', () => recordsScreen('points'));
     on('#restore', 'click', async () => {
       await db.restorePoint(id);
-      recordsScreen('points', `${o.x.name} を、またコースに出すようにしました。`);
+      // 正解したことがある地点は「済」に戻るだけで、コースには出ない（isEligible）。案内もそれに合わせる（あきの指示 2026-12-06）
+      recordsScreen('points', rec.visits > 0 ? `${o.x.name} の「見つからない」を取り消しました。正解したことがある地点なので、コースには出ません。` : `${o.x.name} を、またコースに出すようにしました。`);
     });
   });
 }

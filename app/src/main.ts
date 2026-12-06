@@ -4,6 +4,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import { assemble, departDate, isEligible, monthOf, planOf } from './course.ts';
 import { checkShare, OPERATORS, type Operator } from './gbfs.ts';
 import { routeMeters } from './routing.ts';
+import { WALK_M_PER_MIN } from './geo.ts';
 import { sunsetOf, weatherFor } from './sky.ts';
 import { createMap, createPackPicker, showPorts } from './map.ts';
 import * as db from './store.ts';
@@ -636,7 +637,7 @@ async function shareSection(c: Course, pack: Pack, map: ReturnType<typeof create
   if (!app.contains(box)) return;
   const time = r.at.length ? r.at.map((d) => d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })).join('／') : '—';
   const row = (p: (typeof r.start)[number], what: 'bikes' | 'docks') =>
-    `<li><span class="op ${p.op}">${p.op === 'docomo' ? 'ドコモ' : 'HELLO'}</span>${esc(p.name)}<b>${what === 'bikes' ? `${p.bikes ?? '?'}台` : `空き${p.docks ?? '?'}`}</b><small>徒歩約${Math.round(p.walkM / 80)}分</small></li>`;
+    `<li><span class="op ${p.op}">${p.op === 'docomo' ? 'ドコモ' : 'HELLO'}</span>${esc(p.name)}<b>${what === 'bikes' ? `${p.bikes ?? '?'}台` : `空き${p.docks ?? '?'}`}</b><small>徒歩約${Math.round(p.walkM / WALK_M_PER_MIN)}分</small></li>`;
   const label = (op: Operator) => OPERATORS[op].label;
   box.innerHTML = `<h2>シェアサイクル</h2>
     ${r.errors.map((e) => `<p class="notice">${esc(e)}</p>`).join('')}
