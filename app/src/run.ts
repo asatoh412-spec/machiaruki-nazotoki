@@ -3,6 +3,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import { haversine, trackMeters } from './geo.ts';
 export { trackMeters };
 import { guideText, hintCircle, narrowText } from './hints.ts';
+import { guardedWatch } from './watch.ts';
 import { isCorrect, maskAnswer } from './judge.ts';
 import { createMap, createOldMap, OLD_PERIODS, showHintCircle, showMe } from './map.ts';
 import { imageUrl } from './images.ts';
@@ -136,9 +137,8 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
   };
 
   // 位置情報の監視。目標物（地点）までの向きを出す。距離はヒント1を開いてから（あきの指示 2026-11-21）。
-  let watchId: string | null = null;
   let lastSave = 0;
-  Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }, (pos, err) => {
+  const watch = guardedWatch(() => Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }, (pos, err) => {
     if (err || !pos) {
       status.textContent = '位置情報が取れません。設定で位置情報を許可してください。';
       return;
@@ -168,11 +168,10 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
     } else if (!arrived) {
       status.textContent = `探しています（位置の精度 約${Math.round(accuracy)}m）。地点に着くと答えを入力できます。`;
     }
-  })
-    .then((id) => (watchId = id))
-    .catch(() => (status.textContent = '位置情報が使えません。設定で位置情報を許可してください。'));
+  }), (id) => Geolocation.clearWatch({ id }));
+  watch.done.catch(() => (status.textContent = '位置情報が使えません。設定で位置情報を許可してください。'));
   onLeave(() => {
-    if (watchId) Geolocation.clearWatch({ id: watchId });
+    watch.stop();
     db.putRun(run);
   });
 

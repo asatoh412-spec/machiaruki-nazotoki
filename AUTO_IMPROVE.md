@@ -111,11 +111,31 @@
 ### 残したこと
 - 保存したコースの「作り直す」は「前のコースと同じ条件で」作るので、前の出発の時刻・日没・天気を引き継ぎつつ、月だけは今日の月で決めている。前の出発の日の月にそろえるかは仕様の判断なので変えていない（提案）。
 
+## 2026-12-06（5回目）
+
+### 変えたこと
+1. 出題の画面の位置情報の監視が止まらずに残る不具合を直す（0.15.7）
+   - `app/src/watch.ts`（新しいファイル）に `guardedWatch(start, clear)` を作った。監視を始め、片付けの関数 `stop` と、開始の結果 `done` を返す。番号が返る前に `stop` が呼ばれたら印を付けておき、番号が返った時点で `clear` する。2回呼んでもよい。
+   - `app/src/run.ts` の `stopScreen` で、`Geolocation.watchPosition` を `guardedWatch` 経由で始め、画面を離れるとき（onLeave）に `watch.stop()` を呼ぶようにした。開始に失敗したときの案内（「位置情報が使えません…」）は `watch.done.catch` で同じように出す。
+   - `app/src/watch.test.ts`（新しいファイル）を作り、`npm test` に入れた。
+   - 版を 0.15.6 → 0.15.7 に上げた（`app/package.json`、`build.gradle` の versionCode 43・versionName 0.15.7）。APK は作っていない。`仕様書_v2.md` に 0.15.7 の1行を足した。
+
+### 理由
+- 0.15.6 までの run.ts は `watchPosition(...).then((id) => (watchId = id))` で番号を受け取り、onLeave で `if (watchId) clearWatch(...)` としていた。watchPosition は番号を非同期で返すので、返る前に画面を離れると（ヒント・出発のボタンは `stopScreen` を描き直し、中断はホームへ移る）`watchId` が null のままで止められず、監視が残る。残った監視は新しい画面の監視と並んで動き続け、`run.track` に同じ位置を重ねて記録したり、離れた画面の要素を書き換えたりしうる。
+
+### 確かめた結果
+- `watch.test.ts` で、少し遅れて番号を返す偽の Geolocation を使った。
+  - 0.15.6 までと同じ形（番号が入る前の片付けは何もしない）では、片付けたあとも監視が1つ残ることを再現した。
+  - `guardedWatch` では、番号が返る前に片付けても監視が残らないこと、返ったあとに片付ければすぐ止まること、2回の片付けで問題がないこと、開始の失敗が `done` で受け取れて片付けが例外にならないことを確かめた。
+- `watch.test.ts`・`course.test.ts`・`judge`・`timing`・`hints`・`packcheck` の各テストが通る。
+- 型：この環境の tsc で、エラーの数は変更の前後で同じ58件（run.ts の古い `.then((id) => ...)` の型のエラーが1件消え、watch.test.ts の `node:assert` の型のエラーが1件増えた。どちらも依存が入っていないことによるもの）。watch.ts に型のエラーはない。
+- 実機・画面での確認はしていない（Capacitor が入っていないため）。run.ts の変更は、監視の始め方と片付け方の数行だけで、位置を受け取ったあとの処理は変えていない。
+
 ## 取り込み方（まち謎の会話で auto-improve ブランチを取り込む手順）
 まち謎は PC の「街歩き」フォルダーが正本で、GitHub の main は PC から自動で上がる。GitHub 上でこのブランチを main に合流させると、PC のフォルダーと食い違い、次の自動アップロード（app-source.tar.gz の展開）で消えるので、合流はしない。
 
 1. まち謎の会話で、GitHub のリポジトリ（asatoh412-spec/machiaruki-nazotoki）を取得し、`git fetch origin auto-improve` のあと `git diff main...origin/auto-improve` で差分を読む（このブランチは main の eeb0997「0.15.2」から分かれている）。
-2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）、`app/src/course.ts`（departDate・monthOf の追加、0.15.6）、`app/src/main.ts`（import と出発の日時の3行）、`app/src/course.test.ts`（検査の追加）。
-3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.6、versionCode 42。0.15.3〜0.15.5 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
+2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）、`app/src/course.ts`（departDate・monthOf の追加、0.15.6）、`app/src/main.ts`（import と出発の日時の3行）、`app/src/course.test.ts`（検査の追加）、`app/src/watch.ts` と `app/src/watch.test.ts`（新しいファイル、0.15.7）、`app/src/run.ts`（監視の始め方と片付けの数行）、`app/package.json` の test（watch.test.ts を足した）。
+3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.7、versionCode 43。0.15.3〜0.15.6 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
 4. 実機で、現地のヒントの答えが〇〇になっていることを1地点で確かめる（例：到着後に「現地のヒント」を開く）。
 5. 取り込んだら、GitHub の auto-improve ブランチは消してよい。AUTO_IMPROVE.md はフォルダーに写さなくてよい（記録はこのブランチに残る）。
