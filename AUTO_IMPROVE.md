@@ -68,11 +68,35 @@
 - 気づいた点（確かめられていないので提案のみ）：解説の画像のうち SVG の2件（稲城市・三鷹市（井の頭）のパックの地図の画像）は、`images.ts` の `commonsThumb` が作る縮小版の URL に Wikimedia の決まり（SVG の縮小版は末尾に `.png` が付く）が反映されておらず、原寸の SVG に戻っても `createImageBitmap` で読めない端末がある見込み。この環境から Wikimedia に接続できないので確かめていない。
 - 1回目の記録にある「続きから（…・9地点目）」は画面の文言の判断を含むので、この回も扱っていない。
 
+## 2026-12-06（3回目）
+
+### 変えたこと
+1. パックを読み込むときの検査を、アプリが読む前提の項目まで広げる（0.15.5）
+   - `app/src/packcheck.ts` の `validatePackShape` に次の検査を足した：`area.bbox`（数4つ）、`attribution`（配列）、`rules`（オブジェクト）、駅の座標、地点の `id`、`hints`（1つ以上、各 `text` と `radius_m`）、`seasonal`（配列）。地点に null などが混じっていても検査自体が例外にならないようにした。
+   - `app/src/packcheck.test.ts` を足し、`npm test` に入れた（`app/package.json` の test）。同梱のパック1つを元に、上の項目を1つずつ壊して「読み込まない・例外にならない」ことを確かめる。
+   - 版を 0.15.4 → 0.15.5 に上げた（`app/package.json`、`build.gradle` の versionCode 41・versionName 0.15.5）。APK は作っていない。`仕様書_v2.md` に 0.15.5 の1行を足した。
+
+### 理由
+- パックの画面の「パックのファイル（.json）を読み込む」は `validatePack` を通ったら IndexedDB に保存する。これまでの検査は schema・pack_id・地点・駅・座標・答え・出典・現地のヒント・画像だけで、アプリが前提にしている項目が欠けても通っていた。欠けたまま保存されると次のようになる。
+  - `area` か `seasonal` がない：コースの組み立て（`assemble`）が例外を出す。
+  - `attribution` がない：パックの画面（`packsScreen` が全パックの出典を並べる）が例外を出して開けない。アプリにはパックを消す画面がないので、正しいパックを読み込み直して置き換えることもできなくなる（コードを読んで分かったもの。画面では確かめていない）。
+  - `rules` がない：出題の画面（run.ts の到着の半径）が例外を出す。
+  - 地点に null がある：検査自体が例外を出し、「JSONとして読めないファイルです」という的外れな案内が出る。
+
+### 確かめた結果
+- 直す前：node で、同梱のパック（牛込・神楽坂）から上の項目を1つずつ消したものを `validatePackShape` に通すと、すべて `[]`（問題なし）が返った。そのうえで `assemble` は「area なし」「seasonal なし」で例外、`attribution.map`・`rules.arrival_radius_m` も例外になった。地点に null を足すと検査自体が例外になった。足した `packcheck.test.ts` は直す前の packcheck.ts で落ちる（「area: 読み込まない」）。
+- 直したあと：`packcheck.test.ts` が通る。同梱の全85パックが新しい検査を通る（`packs.test.ts` は全パックを `validatePackShape` に通して `[]` を確かめる。直したあとで通過、EXIT 0）。hints・course・judge・timing の各テストも通る。
+- 型：この環境の tsc で packcheck.ts に新しいエラーがないことを確かめた（増えた2件は packcheck.test.ts の `node:fs` などの型で、ほかのテストのファイルと同じ、依存が入っていないことによるもの）。`npm run build` と `sky.test.ts` は動かしていない（依存が入っていないため）。
+
+### 見たが直さなかったところ（この回）
+- main.ts の同梱パックの入れ方、パックの画面、コースの条件の画面の日没の処理（30分未満で止める、所要時間を縮める）、ホームの「続きから」。node で再現できる不具合はほかに見つからなかった。
+- パックを消す画面がないこと自体は機能の追加になるので扱っていない（提案）。
+
 ## 取り込み方（まち謎の会話で auto-improve ブランチを取り込む手順）
 まち謎は PC の「街歩き」フォルダーが正本で、GitHub の main は PC から自動で上がる。GitHub 上でこのブランチを main に合流させると、PC のフォルダーと食い違い、次の自動アップロード（app-source.tar.gz の展開）で消えるので、合流はしない。
 
 1. まち謎の会話で、GitHub のリポジトリ（asatoh412-spec/machiaruki-nazotoki）を取得し、`git fetch origin auto-improve` のあと `git diff main...origin/auto-improve` で差分を読む（このブランチは main の eeb0997「0.15.2」から分かれている）。
-2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）。
-3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.4、versionCode 40。0.15.3 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
+2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）。
+3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.5、versionCode 41。0.15.3・0.15.4 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
 4. 実機で、現地のヒントの答えが〇〇になっていることを1地点で確かめる（例：到着後に「現地のヒント」を開く）。
 5. 取り込んだら、GitHub の auto-improve ブランチは消してよい。AUTO_IMPROVE.md はフォルダーに写さなくてよい（記録はこのブランチに残る）。
