@@ -15,6 +15,7 @@ import type { Course, CourseRequest, Mode, Pack } from './types.ts';
 import { app, DUR_LABEL, esc, km, on, render, setMap } from './ui.ts';
 import { abortRun, startRun, resumeRun, recordsScreen } from './run.ts';
 import { allLegs, ENOUGH, statsOf, type TimingStats } from './timing.ts';
+import { oneShot } from './progress.ts';
 
 // 同梱のパックを初回に入れる。新しい版が同梱されていれば差し替える（地点の記録は別に保存しているので残る）。
 // 同梱の一覧は public/packs/index.json（地区を足すときはここに書くだけでよい）
@@ -584,7 +585,8 @@ async function preview(c: Course, warnings: string[], saved: boolean) {
     await db.deleteCourse(c.id);
     home();
   });
-  on('#go', 'click', async () => {
+  // 出発の2度押しで実施が2つ作られないように1回だけ（途中のコースがあるときは、ホームで終えるか中止してから出直す）
+  on('#go', 'click', oneShot(async () => {
     const runs = await db.listRuns();
     if (runs.some((r) => !r.finishedAt)) {
       msg.hidden = false;
@@ -593,7 +595,7 @@ async function preview(c: Course, warnings: string[], saved: boolean) {
     }
     await db.putCourse(c);
     startRun(c);
-  });
+  }));
 }
 
 // 出発・日没・天気の一行

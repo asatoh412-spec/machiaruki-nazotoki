@@ -78,3 +78,30 @@ console.log('oneShot ok');
   assert.equal(run2.hintsShown, 1, '2度押しでも1つ');
 }
 console.log('hint ok');
+
+// 出発のボタン：途中の実施がないことを確かめてから実施を作るまでの間に2度押しされても、実施は1つ
+{
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const makeDb = () => {
+    const runs: { id: string; finishedAt: string | null }[] = [];
+    let n = 0;
+    return {
+      runs,
+      listRuns: async () => { await wait(5); return [...runs]; },
+      startRun: async () => { await wait(5); runs.push({ id: `r${++n}`, finishedAt: null }); },
+    };
+  };
+  const go = (db: ReturnType<typeof makeDb>) => async () => {
+    if ((await db.listRuns()).some((r) => !r.finishedAt)) return;
+    await db.startRun();
+  };
+  const a = makeDb();
+  const oldGo = go(a);
+  await Promise.all([oldGo(), oldGo()]);
+  assert.equal(a.runs.length, 2, '古い作りでは途中の実施が2つできる（再現）');
+  const b = makeDb();
+  const newGo = oneShot(go(b));
+  await Promise.all([newGo(), newGo()]);
+  assert.equal(b.runs.length, 1, '2度押しでも実施は1つ');
+}
+console.log('go ok');
