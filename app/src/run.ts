@@ -4,7 +4,7 @@ import { haversine, trackMeters } from './geo.ts';
 export { trackMeters };
 import { guideText, hintCircle, narrowText } from './hints.ts';
 import { guardedWatch } from './watch.ts';
-import { nextIndex, resultsIn } from './progress.ts';
+import { nextIndex, oneShot, resultsIn } from './progress.ts';
 import { isCorrect, maskAnswer } from './judge.ts';
 import { createMap, createOldMap, OLD_PERIODS, showHintCircle, showMe } from './map.ts';
 import { imageUrl } from './images.ts';
@@ -197,6 +197,8 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
     await db.putRun(run);
     stopScreen(run, ctx);
   });
+  // 地点を終える処理は1回だけ（重ねて押しても結果を2つ記録しない）
+  const finishOnce = oneShot((outcome: StopResult['outcome'], method: StopResult['method']) => finishStop(run, ctx, p, outcome, arrived && !manual, method, judges));
   on('#manual', 'click', () => {
     if (arrived) return openForm();
     if (!confirm('位置情報で到着を確かめずに答えます。現地にいる場合だけ使ってください。')) return;
@@ -205,7 +207,7 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
   });
   on('#notfound', 'click', async () => {
     if (!confirm('答えを表示して次の地点へ進みます。この地点は以後のコースに出なくなります。')) return;
-    await finishStop(run, ctx, p, 'notfound', arrived && !manual, 'text', judges);
+    await finishOnce('notfound', 'text');
   });
   app.querySelector<HTMLInputElement>('#photoin')?.addEventListener('change', async (e) => {
     const input = e.target as HTMLInputElement;
@@ -221,7 +223,7 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
       const yen = costYen(v);
       const cost = Number.isFinite(yen) ? `（入力${v.inputTokens}・出力${v.outputTokens}トークン、約${yen.toFixed(2)}円）` : '';
       if (v.match) {
-        await finishStop(run, ctx, p, 'correct', arrived && !manual, 'photo', judges);
+        await finishOnce('correct', 'photo');
       } else {
         msg.textContent = `写真では確かめられませんでした：${v.reason}${cost}。手がかりがはっきり写るように撮り直すか、文字で答えてください。`;
       }
@@ -233,7 +235,7 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
     e.preventDefault();
     const v = (form.elements.namedItem('a') as HTMLInputElement).value;
     if (isCorrect(v, p.answer.accept)) {
-      await finishStop(run, ctx, p, 'correct', arrived && !manual, 'text', judges);
+      await finishOnce('correct', 'text');
     } else {
       app.querySelector<HTMLElement>('#wrong')!.hidden = false;
     }

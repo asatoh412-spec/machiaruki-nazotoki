@@ -1,6 +1,6 @@
 // コースの進み具合：パックの新しい版で地点が外れても、飛ばし・重複・「n / 全体」のずれが起きないこと
 import assert from 'node:assert/strict';
-import { nextIndex, resultsIn } from './progress.ts';
+import { nextIndex, oneShot, resultsIn } from './progress.ts';
 
 const P = (ids: string[]) => ids.map((id) => ({ id }));
 const R = (ids: string[], outcome = 'correct') => ids.map((pointId) => ({ pointId, outcome }));
@@ -42,3 +42,24 @@ const oldIndex = (_pts: unknown[], results: unknown[]) => results.length;
   }
 }
 console.log('progress ok');
+
+// 地点を終える処理：結果を保存し終える前に重ねて押されても、結果は1つだけ
+{
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // 0.15.8 までの作り：押すたびに保存（少し時間がかかる）してから画面を切り替える
+  const results: string[] = [];
+  const finish = async (id: string) => { results.push(id); await wait(10); };
+  await Promise.all([finish('a'), finish('a')]);
+  assert.equal(results.length, 2, '古い作りでは同じ地点の結果が2つ（再現）');
+  const results2: string[] = [];
+  const once = oneShot(async (id: string) => { results2.push(id); await wait(10); });
+  await Promise.all([once('a'), once('a'), once('a')]);
+  assert.equal(results2.length, 1, '重ねて押しても1つ');
+  // 保存に失敗したら、もう一度押せる
+  let n = 0;
+  const flaky = oneShot(async () => { n++; if (n === 1) throw new Error('保存に失敗'); });
+  await assert.rejects(flaky());
+  await flaky();
+  assert.equal(n, 2);
+}
+console.log('oneShot ok');
