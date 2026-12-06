@@ -31,8 +31,10 @@ export function bearing(aLat: number, aLon: number, bLat: number, bLon: number):
   const deg = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
   return DIRS[Math.round(deg / 45) % 8];
 }
+// 1km未満は50m単位。丸めて1000mになる距離（975〜999m）は「約1000m」ではなく「約1.0km」と出す
 export function roughMeters(m: number): string {
-  if (m < 1000) return `約${Math.max(50, Math.round(m / 50) * 50)}m`;
+  const r = Math.max(50, Math.round(m / 50) * 50);
+  if (r < 1000) return `約${r}m`;
   return `約${(m / 1000).toFixed(1)}km`;
 }
 export function meters(aLat: number, aLon: number, bLat: number, bLon: number): number {

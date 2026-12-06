@@ -6,6 +6,10 @@ eq(bearing(35.7, 139.7, 35.69, 139.69), '南西', '南西');
 eq(roughMeters(712), '約700m', '700');
 eq(roughMeters(10), '約50m', '50');
 eq(roughMeters(1530), '約1.5km', 'km');
+eq(roughMeters(974), '約950m', '950');
+eq(roughMeters(975), '約1.0km', '丸めて1000mは km で');
+eq(roughMeters(999), '約1.0km', '999');
+eq(roughMeters(1000), '約1.0km', '1000');
 const p: any = { id: 'x', lat: 35.7, lon: 139.7, hints: [{ radius_m: 500 }, { radius_m: 250 }, { radius_m: 100 }] };
 for (let i = 0; i < 3; i++) {
   const c = hintCircle(p, i, 'r');

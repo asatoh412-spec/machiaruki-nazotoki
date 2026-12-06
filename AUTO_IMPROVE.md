@@ -49,11 +49,30 @@
 - 写真による訪問済みの判定（決定事項の表：写真へのアクセス権限、単位は町名、さかのぼる期間は既定1週間・最大3か月）は未実装。判定した町名の地点をどう扱うか（「済」にしてコースから外すのか、優先度を下げるだけか）と、写真の一覧を読むプラグイン（依存の追加）を入れてよいかが決まっていないので、手を付けていない。
 - 段階4の「未対応」2件（終点の駅に返せるポートがないときに別の駅を自動で選び直す、ドコモのエリアの判定）は、作ると決めた記録がないので手を付けていない。作るかどうか。
 
+## 2026-12-06（2回目）
+
+### 変えたこと
+1. 目標物までの距離の表示の境目を直す（0.15.4）
+   - `app/src/hints.ts` の `roughMeters` で、50m単位に丸めた値が1000m以上になるときは km の形（「約1.0km」）で出すようにした。`app/src/hints.test.ts` に境目（974m・975m・999m・1000m）の検査を足した。
+   - 版を 0.15.3 → 0.15.4 に上げた（`app/package.json`、`app/android/app/build.gradle` の versionCode 40・versionName 0.15.4）。APK は作っていない。`仕様書_v2.md` の「5. 作業の進め方と状況」に 0.15.4 の1行を足した。
+
+### 理由
+- 出題画面の「目標物は、現在地から北東へ約…。」（ヒント1を開いたあと）と、ヒントの円が狭まったときの「中心から約…」で使う関数。975〜999mだけ「約1000m」と出て、1000m以上の「約1.0km」と表記がそろっていなかった（1km未満を50m単位に丸める前に、丸める前の値で m か km かを決めていたため）。
+
+### 確かめた結果
+- 直す前：`node --experimental-strip-types` で roughMeters(975)・(999) が「約1000m」、(1000) が「約1.0km」になることを確かめた。足した検査は直す前の hints.ts で落ちる（「NG 丸めて1000mは km で 約1000m 約1.0km」）。
+- 直したあと：`hints.test.ts`・`course.test.ts`・`judge.test.ts`・`timing.test.ts` が通る。`packs.test.ts` と `sky.test.ts`、`npm run build` は動かしていない（パックと型には関係しない変更で、sky と build は依存が入っていないため。1回目と同じ事情）。
+
+### 見たが直さなかったところ（この回）
+- `geo.ts`・`timing.ts`・`course.ts`・`gbfs.ts`・`routing.ts`・`store.ts`・`photos.ts`・`export.ts`・`packcheck.ts`・`images.ts`・`sky.ts` の `summarize`、同梱パックの版の比べ方（main.ts の localeCompare）を読んだ。node で再現できる不具合はほかに見つからなかった。
+- 気づいた点（確かめられていないので提案のみ）：解説の画像のうち SVG の2件（稲城市・三鷹市（井の頭）のパックの地図の画像）は、`images.ts` の `commonsThumb` が作る縮小版の URL に Wikimedia の決まり（SVG の縮小版は末尾に `.png` が付く）が反映されておらず、原寸の SVG に戻っても `createImageBitmap` で読めない端末がある見込み。この環境から Wikimedia に接続できないので確かめていない。
+- 1回目の記録にある「続きから（…・9地点目）」は画面の文言の判断を含むので、この回も扱っていない。
+
 ## 取り込み方（まち謎の会話で auto-improve ブランチを取り込む手順）
 まち謎は PC の「街歩き」フォルダーが正本で、GitHub の main は PC から自動で上がる。GitHub 上でこのブランチを main に合流させると、PC のフォルダーと食い違い、次の自動アップロード（app-source.tar.gz の展開）で消えるので、合流はしない。
 
 1. まち謎の会話で、GitHub のリポジトリ（asatoh412-spec/machiaruki-nazotoki）を取得し、`git fetch origin auto-improve` のあと `git diff main...origin/auto-improve` で差分を読む（このブランチは main の eeb0997「0.15.2」から分かれている）。
-2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）。
-3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.3、versionCode 39）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
+2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）。
+3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.4、versionCode 40。0.15.3 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
 4. 実機で、現地のヒントの答えが〇〇になっていることを1地点で確かめる（例：到着後に「現地のヒント」を開く）。
 5. 取り込んだら、GitHub の auto-improve ブランチは消してよい。AUTO_IMPROVE.md はフォルダーに写さなくてよい（記録はこのブランチに残る）。
