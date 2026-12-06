@@ -192,11 +192,12 @@ async function stopScreen(run: Run, ctx: { course: Course; pack: Pack; pts: Poin
     app.querySelector<HTMLElement>('#onsitelist')!.hidden = false;
     app.querySelector<HTMLElement>('#onsitebtn')!.hidden = true;
   });
-  on('#hint', 'click', async () => {
+  // 画面を描き直す前に重ねて押されても、ヒントは1つだけ進める（2度押しで1つ飛ばさない）
+  on('#hint', 'click', oneShot(async () => {
     run.hintsShown += 1;
     await db.putRun(run);
     stopScreen(run, ctx);
-  });
+  }));
   // 地点を終える処理は1回だけ（重ねて押しても結果を2つ記録しない）
   const finishOnce = oneShot((outcome: StopResult['outcome'], method: StopResult['method']) => finishStop(run, ctx, p, outcome, arrived && !manual, method, judges));
   on('#manual', 'click', () => {

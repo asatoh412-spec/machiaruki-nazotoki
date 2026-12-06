@@ -63,3 +63,18 @@ console.log('progress ok');
   assert.equal(n, 2);
 }
 console.log('oneShot ok');
+
+// ヒントのボタン：保存と描き直しの前に2度押しされても、ヒントは1つだけ進む
+{
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const run = { hintsShown: 0 };
+  // 0.15.9 までの作り：押すたびに1つ進めて保存してから描き直す
+  const oldClick = async () => { run.hintsShown += 1; await wait(10); };
+  await Promise.all([oldClick(), oldClick()]);
+  assert.equal(run.hintsShown, 2, '古い作りではヒント1を飛ばしてヒント2まで進む（再現）');
+  const run2 = { hintsShown: 0 };
+  const click = oneShot(async () => { run2.hintsShown += 1; await wait(10); });
+  await Promise.all([click(), click()]);
+  assert.equal(run2.hintsShown, 1, '2度押しでも1つ');
+}
+console.log('hint ok');
