@@ -4,6 +4,7 @@ import { haversine, trackMeters } from './geo.ts';
 export { trackMeters };
 import { guideText, hintCircle, narrowText } from './hints.ts';
 import { guardedWatch } from './watch.ts';
+import { nextIndex, resultsIn } from './progress.ts';
 import { isCorrect, maskAnswer } from './judge.ts';
 import { createMap, createOldMap, OLD_PERIODS, showHintCircle, showMe } from './map.ts';
 import { imageUrl } from './images.ts';
@@ -63,6 +64,8 @@ export async function resumeRun(run: Run, fromHome = true) {
     });
     return;
   }
+  // 地点を外した新しい版のパックに入れ替わっていても、まだ答えていない最初の地点から続ける
+  run.index = nextIndex(ctx.pts, run.results);
   if (run.index >= ctx.pts.length) return finish(run, ctx);
   stopScreen(run, ctx);
 }
@@ -262,7 +265,7 @@ async function finishStop(
   };
   run.cur = {};
   run.results.push(res);
-  run.index += 1;
+  run.index = nextIndex(ctx.pts, run.results);
   run.hintsShown = 0;
   await db.applyResult(p.id, outcome, today());
   await db.putRun(run);
@@ -376,7 +379,7 @@ async function finish(run: Run, ctx: { course: Course; pack: Pack; pts: Point[] 
     await db.putRun(run);
   }
   const min = Math.round((Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 60000);
-  const correct = run.results.filter((r) => r.outcome === 'correct').length;
+  const correct = resultsIn(ctx.pts, run.results).filter((r) => r.outcome === 'correct').length;
   const meters = trackMeters(run.track);
   render(`
     <header><h1>完了</h1><p class="sub">${esc(ctx.pack.title)}</p></header>

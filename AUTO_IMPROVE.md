@@ -131,11 +131,14 @@
 - 型：この環境の tsc で、エラーの数は変更の前後で同じ58件（run.ts の古い `.then((id) => ...)` の型のエラーが1件消え、watch.test.ts の `node:assert` の型のエラーが1件増えた。どちらも依存が入っていないことによるもの）。watch.ts に型のエラーはない。
 - 実機・画面での確認はしていない（Capacitor が入っていないため）。run.ts の変更は、監視の始め方と片付け方の数行だけで、位置を受け取ったあとの処理は変えていない。
 
+## 2026-12-06（6回目）
+- 0.15.8：パックの新しい版で地点が外れたとき、途中のコースの次の地点がずれる不具合を直した。理由：run.ts は答えた件数（run.index）をそのまま、外れた地点を除いた並び（pts）の番号に使っていたので、答えたあとに地点が外れると、まだの地点を飛ばし、出さないまま完了し、「n / 全体」もずれる。直し方：`app/src/progress.ts`（新しいファイル）の `nextIndex` で、まだ答えていない最初の地点を地点IDで探し、run.ts の再開時（resumeRun）と答えた直後（finishStop）に run.index を決め直す。完了の画面の「正解 n / 全体」は `resultsIn` で、いまのコースにある地点の結果だけを数える。地点が外れていなければ番号はこれまでと同じ。確認：`progress.test.ts`（新しいファイル、npm test に入れた）で、古い作り（答えた件数を番号に使う）では c を飛ばして d を出すこと・c を出さずに完了することを再現し、nextIndex では c を出し「2 / 3」になることを確かめた。course・judge・timing・hints・packcheck・watch・progress の各テストが通る。tsc のエラーは progress.test.ts の `node:assert` の型の1件だけ増えた（依存が入っていないことによる）。画面・実機では確かめていない。ホームの「続きから（…・N地点目）」は保存された番号のまま（1回目の記録の件と同じく扱っていない）。
+
 ## 取り込み方（まち謎の会話で auto-improve ブランチを取り込む手順）
 まち謎は PC の「街歩き」フォルダーが正本で、GitHub の main は PC から自動で上がる。GitHub 上でこのブランチを main に合流させると、PC のフォルダーと食い違い、次の自動アップロード（app-source.tar.gz の展開）で消えるので、合流はしない。
 
 1. まち謎の会話で、GitHub のリポジトリ（asatoh412-spec/machiaruki-nazotoki）を取得し、`git fetch origin auto-improve` のあと `git diff main...origin/auto-improve` で差分を読む（このブランチは main の eeb0997「0.15.2」から分かれている）。
-2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）、`app/src/course.ts`（departDate・monthOf の追加、0.15.6）、`app/src/main.ts`（import と出発の日時の3行）、`app/src/course.test.ts`（検査の追加）、`app/src/watch.ts` と `app/src/watch.test.ts`（新しいファイル、0.15.7）、`app/src/run.ts`（監視の始め方と片付けの数行）、`app/package.json` の test（watch.test.ts を足した）。
-3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.7、versionCode 43。0.15.3〜0.15.6 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
+2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）、`app/src/course.ts`（departDate・monthOf の追加、0.15.6）、`app/src/main.ts`（import と出発の日時の3行）、`app/src/course.test.ts`（検査の追加）、`app/src/watch.ts` と `app/src/watch.test.ts`（新しいファイル、0.15.7）、`app/src/run.ts`（監視の始め方と片付けの数行）、`app/package.json` の test（watch.test.ts を足した）、`app/src/progress.ts` と `app/src/progress.test.ts`（新しいファイル、0.15.8）、`app/src/run.ts`（次の地点の決め方の数行）、`app/package.json` の test（progress.test.ts を足した）。
+3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.8、versionCode 44。0.15.3〜0.15.7 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
 4. 実機で、現地のヒントの答えが〇〇になっていることを1地点で確かめる（例：到着後に「現地のヒント」を開く）。
 5. 取り込んだら、GitHub の auto-improve ブランチは消してよい。AUTO_IMPROVE.md はフォルダーに写さなくてよい（記録はこのブランチに残る）。
