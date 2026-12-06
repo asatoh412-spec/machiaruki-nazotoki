@@ -188,3 +188,13 @@ export function assemble(
   };
   return { course, warnings };
 }
+
+// 出発の日時（端末の時刻で、今日から dayOffset 日後の hh:mm）と、季節の見どころを優先する月。
+// 月は今日ではなく出発の日で決める（月末に「明日」「明後日」を選ぶと翌月になるため。日没・天気も出発の日で調べている）
+export function departDate(now: Date, dayOffset: number, hh: number, mm: number): Date {
+  const d = new Date(now.getTime());
+  d.setDate(d.getDate() + dayOffset);
+  d.setHours(hh, mm, 0, 0);
+  return d;
+}
+export const monthOf = (d: Date) => d.getMonth() + 1;

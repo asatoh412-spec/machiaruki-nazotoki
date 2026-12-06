@@ -1,7 +1,7 @@
 // コース組み立ての検査（node --experimental-strip-types で実行）
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { assemble, pathMeters } from './course.ts';
+import { assemble, departDate, monthOf, pathMeters } from './course.ts';
 import type { Pack, PointRecord } from './types.ts';
 
 const pack: Pack = JSON.parse(readFileSync(new URL('../public/packs/shinjuku-ushigome.json', import.meta.url), 'utf8'));
@@ -56,3 +56,12 @@ const sr = assemble(pack, { packId: pack.pack_id, durationMin: 120, mode: 'share
 assert.ok(sr.course && sr.course.endStation.name !== '自宅');
 console.log(`シェア 飯田橋発 120分: ${sr.course!.pointIds.length}地点 ${sr.course!.distanceM}m ${sr.course!.minutes}分 → ${sr.course!.endStation.name}`);
 console.log('modes ok');
+// 出発の日の月：月末に「明日」「明後日」を選ぶと翌月（季節の見どころの優先は出発の日の月で決める）
+assert.equal(monthOf(departDate(new Date(2026, 10, 30, 20, 0), 1, 10, 0)), 12, '11/30 の明日は12月');
+assert.equal(monthOf(departDate(new Date(2026, 11, 31, 9, 0), 2, 10, 0)), 1, '12/31 の明後日は1月');
+assert.equal(monthOf(departDate(new Date(2026, 10, 15, 9, 0), 0, 10, 0)), 11, '今日はそのまま');
+const dd = departDate(new Date(2026, 10, 30, 20, 0), 1, 9, 30);
+assert.equal(dd.getDate(), 1);
+assert.equal(dd.getHours(), 9);
+assert.equal(dd.getMinutes(), 30);
+console.log('depart month ok');

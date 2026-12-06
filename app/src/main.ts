@@ -1,7 +1,7 @@
 // 画面: ホーム、パック、コースの条件、コース案、保存したコース。現地での進行は run.ts。
 import './styles.css';
 import { Geolocation } from '@capacitor/geolocation';
-import { assemble, isEligible, planOf } from './course.ts';
+import { assemble, departDate, isEligible, monthOf, planOf } from './course.ts';
 import { checkShare, OPERATORS, type Operator } from './gbfs.ts';
 import { routeMeters } from './routing.ts';
 import { sunsetOf, weatherFor } from './sky.ts';
@@ -463,9 +463,8 @@ async function newCourse(preset?: string) {
     // 出発の時刻（今日。過ぎていれば今）
     const [hh, mm] = (app.querySelector<HTMLInputElement>('#depart')!.value || nowHM).split(':').map(Number);
     const day = Number(app.querySelector<HTMLSelectElement>('#departday')!.value || 0);
-    const depart = new Date();
-    depart.setDate(depart.getDate() + day);
-    depart.setHours(hh, mm, 0, 0);
+    const depart = departDate(new Date(), day, hh, mm);
+    req.month = monthOf(depart);
     // 今日のすでに過ぎた時刻を選んだときだけ、今から出発する扱いにする
     if (depart.getTime() < Date.now()) {
       if (Date.now() - depart.getTime() > 30 * 60000) {

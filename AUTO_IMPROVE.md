@@ -92,11 +92,30 @@
 - main.ts の同梱パックの入れ方、パックの画面、コースの条件の画面の日没の処理（30分未満で止める、所要時間を縮める）、ホームの「続きから」。node で再現できる不具合はほかに見つからなかった。
 - パックを消す画面がないこと自体は機能の追加になるので扱っていない（提案）。
 
+## 2026-12-06（4回目）
+
+### 変えたこと
+1. 季節の見どころを優先する月を出発の日で決める（0.15.6）
+   - `app/src/course.ts` に `departDate(now, dayOffset, hh, mm)`（出発の日時を作る処理を main.ts から出したもの。中身は同じ）と `monthOf(d)` を足した。
+   - `app/src/main.ts` のコースの条件で、出発の日時を `departDate` で作り、そのあとで `req.month = monthOf(depart)` とした（これまでは `new Date().getMonth() + 1`、つまり今日の月のままだった）。
+   - `app/src/course.test.ts` に、11/30 の「明日」→12月、12/31 の「明後日」→1月、今日はそのまま、日時の組み立て（翌月1日 9:30）の検査を足した。
+   - 版を 0.15.5 → 0.15.6 に上げた（`app/package.json`、`build.gradle` の versionCode 42・versionName 0.15.6）。APK は作っていない。`仕様書_v2.md` に 0.15.6 の1行を足した。
+
+### 理由
+- コースの条件の画面では「出発の日」（今日・明日・明後日）を選べ、日没（sunsetOf）と天気（weatherFor）は出発の日時で調べている。一方、季節の見どころの優先（course.ts の weight、`seasonal.months` に月が入っていれば優先度＋2）に使う月だけは今日の日付で決めていた。月末に翌月の日を選ぶと、季節の見どころの優先が前の月のままになる（3回目の作業でコードを読んで見つけ、指揮役が確かな不具合として直すよう指示）。
+
+### 確かめた結果
+- `course.test.ts`（足した検査を含む）、`judge`・`timing`・`hints`・`packcheck` の各テストが通る。月の決め方は node の検査で確かめた。main.ts は画面の処理なので node では動かせず、`departDate` と `monthOf` を呼ぶ2行の変更をコードの流れで確かめた（req を作る → 出発の日時を作る → req.month を出発の日の月で上書き → assemble に渡す、の順）。
+- 型：この環境の tsc で、エラーの数が変更の前後で同じ（58件、依存が入っていないことによるもの）。`npm run build`・`sky.test.ts`・画面での確認はしていない（依存が入っていないため）。
+
+### 残したこと
+- 保存したコースの「作り直す」は「前のコースと同じ条件で」作るので、前の出発の時刻・日没・天気を引き継ぎつつ、月だけは今日の月で決めている。前の出発の日の月にそろえるかは仕様の判断なので変えていない（提案）。
+
 ## 取り込み方（まち謎の会話で auto-improve ブランチを取り込む手順）
 まち謎は PC の「街歩き」フォルダーが正本で、GitHub の main は PC から自動で上がる。GitHub 上でこのブランチを main に合流させると、PC のフォルダーと食い違い、次の自動アップロード（app-source.tar.gz の展開）で消えるので、合流はしない。
 
 1. まち謎の会話で、GitHub のリポジトリ（asatoh412-spec/machiaruki-nazotoki）を取得し、`git fetch origin auto-improve` のあと `git diff main...origin/auto-improve` で差分を読む（このブランチは main の eeb0997「0.15.2」から分かれている）。
-2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）。
-3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.5、versionCode 41。0.15.3・0.15.4 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
+2. PC のフォルダーの app/ が 0.15.2 のあとに変わっていないかを確かめる。変わっていれば、差分の該当箇所だけを手で当てる。変更の中心は `app/src/judge.ts`（関数2つの追加）、`app/src/run.ts`（import と1行）、`app/src/judge.test.ts`（検査の追加）、`app/src/hints.ts`（roughMeters の数行、0.15.4）、`app/src/hints.test.ts`（検査の追加）、`app/src/packcheck.ts`（検査の追加、0.15.5）、`app/src/packcheck.test.ts`（新しいファイル）、`app/package.json` の test（packcheck.test.ts を足した）、`app/src/course.ts`（departDate・monthOf の追加、0.15.6）、`app/src/main.ts`（import と出発の日時の3行）、`app/src/course.test.ts`（検査の追加）。
+3. いつもの手順で `npm ci`、`npm test`、`npm run build`、APK（0.15.6、versionCode 42。0.15.3〜0.15.5 は APK を作らずに飛ばしてよい）を作り、app-source.tar.gz と APK を PC のフォルダーに置く。仕様書_v2.md と app/README.md の追記も写す。push-request.txt で上げる。
 4. 実機で、現地のヒントの答えが〇〇になっていることを1地点で確かめる（例：到着後に「現地のヒント」を開く）。
 5. 取り込んだら、GitHub の auto-improve ブランチは消してよい。AUTO_IMPROVE.md はフォルダーに写さなくてよい（記録はこのブランチに残る）。
